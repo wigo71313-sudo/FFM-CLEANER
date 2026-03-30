@@ -1,0 +1,51 @@
+import streamlit as st
+from docx import Document
+import io
+
+st.set_page_config(page_title="FFM 電報金牌處理器", layout="centered")
+
+st.title("✈️ FFM 電報自動清理工具")
+st.write("請上傳 LH FFM Word 檔案，系統將自動套用金牌開關邏輯進行過濾。")
+
+uploaded_file = st.file_uploader("選擇您的 .docx 檔案", type="docx")
+
+if uploaded_file is not None:
+    doc = Document(uploaded_file)
+    full_text = [para.text for para in doc.paragraphs if para.text.strip()]
+    
+    cleaned_lines = []
+    is_deleting = False
+    trigger_on = ('COR/', 'OSI/', 'OCI/')
+    trigger_off = ('020-', 'ULD/', 'CONT', 'LAST')
+    
+    # 執行金牌邏輯
+    for line in full_text:
+        stripped_line = line.strip()
+        if any(stripped_line.startswith(tag) for tag in trigger_on):
+            is_deleting = True
+            continue
+        if any(stripped_line.startswith(tag) for tag in trigger_off):
+            is_deleting = False
+        
+        if not is_deleting:
+            cleaned_lines.append(line)
+    
+    result_text = "\n".join(cleaned_lines)
+    
+    # 數據統計
+    uld_count = len([l for l in cleaned_lines if l.startswith('ULD/')])
+    awb_count = len(set([l[:12] for l in cleaned_lines if l.startswith('020-')]))
+    
+    st.success(f"✅ 處理完成！偵測到 {uld_count} 個 ULD 裝備，{awb_count} 筆獨立提單。")
+    
+    # 下載按鈕
+    st.download_button(
+        label="📥 下載清理後的 TXT 檔案",
+        data=result_text,
+        file_name="Cleaned_FFM_Result.txt",
+        mime="text/plain"
+    )
+    
+    # 預覽視窗
+    with st.expander("預覽清理結果"):
+        st.code(result_text[:2000] + "\n...(略)")
